@@ -1,0 +1,102 @@
+name: Build APK
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Print toolchain versions
+        run: |
+          set -x
+          uname -a
+          java -version || true
+          gradle --version || true
+          ls -la
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate Gradle wrapper
+        run: gradle wrapper --gradle-version 8.13
+
+      - name: Build debug APK
+        id: build
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace --info 2>&1 | tee build.log
+
+      - name: Post build log on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if [ ! -f build.log ]; then
+            echo "no build.log to post"; exit 0
+          fi
+          tail -c 60000 build.log > tail.log
+          {
+            echo "Build failed on \`${GITHUB_SHA}\`. Last ~60KB of \`build.log\`:"
+            echo
+            echo '<details><summary>build.log tail</summary>'
+            echo
+            echo '```'
+            cat tail.log
+            echo '```'
+            echo
+            echo '</details>'
+          } > comment.md
+
+          PR_NUM=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            PR_NUM="${{ github.event.pull_request.number }}"
+          else
+            PR_NUM=$(gh pr list --head "${GITHUB_REF_NAME}" --state open --json number --jq '.[0].number' || true)
+          fi
+          if [ -n "$PR_NUM" ]; then
+            gh pr comment "$PR_NUM" --repo "${GITHUB_REPOSITORY}" --body-file comment.md
+          else
+            echo "no associated PR; printing tail to job log:"
+            cat tail.log
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: switch-button-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload build reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-reports
+          path: |
+            build.log
+            app/build/reports/**
+            app/build/outputs/logs/**
+          if-no-files-found: ignore
