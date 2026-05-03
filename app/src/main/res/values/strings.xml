@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Switch</string>
+    <string name="toggle_label">Work profile</string>
+    <string name="status_enabled">Work profile is ON</string>
+    <string name="status_disabled">Work profile is OFF (paused)</string>
+    <string name="status_no_work_profile">No work profile found on this device.</string>
+    <string name="btn_set_default_launcher">Set as default launcher</string>
+    <string name="btn_open_profile_settings">Open work profile settings</string>
+    <string name="toast_need_launcher">App must be the default launcher in the personal profile to toggle.</string>
+    <string name="toast_credential_required">Unlock required to enable work profile.</string>
+    <string name="toast_already_launcher">Already the default launcher.</string>
+</resources>
