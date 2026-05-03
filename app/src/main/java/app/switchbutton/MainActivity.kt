@@ -24,7 +24,12 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.openSettings.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_MANAGED_PROFILE_SETTINGS))
+            val intent = Intent("android.settings.MANAGED_PROFILE_SETTINGS")
+            if (intent.resolveActivity(packageManager) != null) {
+                startActivity(intent)
+            } else {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            }
         }
 
         binding.requestHomeRole.setOnClickListener { requestHomeRole() }
